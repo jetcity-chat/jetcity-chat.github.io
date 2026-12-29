@@ -78,7 +78,7 @@ b{color:#0645ad}
 </head>
 <body>
 <div class="panel">
-<div class="line"><span class="symbol">▣</span><span><b>IP:</b> <?= htmlspecialchars($ipv4, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span></div>
+<div class="line"><span class="symbol">▣</span><span><b>IP:</b> <?= htmlspecialchars($ip === 'unknown' ? 'не определён' : $ip, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span></div>
 <div class="line"><span class="symbol">◎</span><span><b>Браузер:</b> <?= htmlspecialchars($browser . ' (' . $os . ')', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span></div>
 <div class="line"><span class="symbol">◷</span><span><b>Время:</b> <?= date('H:i:s') ?>　<b>Дата:</b> <?= date('d.m.Y') ?> (<?= (int)date('z') + 1 ?>)</span></div>
 </div>
