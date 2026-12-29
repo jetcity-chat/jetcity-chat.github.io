@@ -3,9 +3,52 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jerusalem');
 header('Content-Type: text/html; charset=UTF-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-$ip = $_SERVER['REMOTE_ADDR'] ?? '';
+
+/* Тот же безопасный алгоритм определения IP, что и в гостевой JetCity. */
+function informer_ip_in_cidr($ip, $cidr){
+    $parts = explode('/', (string)$cidr, 2);
+    if (count($parts) !== 2) return false;
+    $address = @inet_pton((string)$ip);
+    $network = @inet_pton($parts[0]);
+    if ($address === false || $network === false || strlen($address) !== strlen($network)) return false;
+    $bits = (int)$parts[1];
+    $maxBits = strlen($address) * 8;
+    if ($bits < 0 || $bits > $maxBits) return false;
+    $wholeBytes = intdiv($bits, 8);
+    $remainingBits = $bits % 8;
+    if ($wholeBytes > 0 && substr($address, 0, $wholeBytes) !== substr($network, 0, $wholeBytes)) return false;
+    if ($remainingBits > 0){
+        $mask = (0xff << (8 - $remainingBits)) & 0xff;
+        if ((ord($address[$wholeBytes]) & $mask) !== (ord($network[$wholeBytes]) & $mask)) return false;
+    }
+    return true;
+}
+function informer_is_cloudflare_ip($ip){
+    static $ranges = [
+        '103.21.244.0/22','103.22.200.0/22','103.31.4.0/22','104.16.0.0/13',
+        '104.24.0.0/14','108.162.192.0/18','131.0.72.0/22','141.101.64.0/18',
+        '162.158.0.0/15','172.64.0.0/13','173.245.48.0/20','188.114.96.0/20',
+        '190.93.240.0/20','197.234.240.0/22','198.41.128.0/17',
+        '2400:cb00::/32','2606:4700::/32','2803:f800::/32','2405:b500::/32',
+        '2405:8100::/32','2a06:98c0::/29','2c0f:f248::/32'
+    ];
+    if (!filter_var((string)$ip, FILTER_VALIDATE_IP)) return false;
+    foreach ($ranges as $range) if (informer_ip_in_cidr($ip, $range)) return true;
+    return false;
+}
+function informer_client_ip(){
+    $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+    if (!filter_var($remote, FILTER_VALIDATE_IP)) return 'unknown';
+    if (informer_is_cloudflare_ip($remote)) {
+        $pseudo = trim((string)($_SERVER['HTTP_CF_PSEUDO_IPV4'] ?? ''));
+        if (filter_var($pseudo, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) return $pseudo;
+        $visitor = trim((string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+        if (filter_var($visitor, FILTER_VALIDATE_IP)) return $visitor;
+    }
+    return $remote;
+}
+$ip = informer_client_ip();
 $agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
-$ipv4 = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? $ip : 'нет IPv4';
 $browser = 'Неизвестный браузер';
 if (preg_match('/Edg\\/([0-9.]+)/', $agent, $m)) $browser = 'Edge ' . $m[1];
 elseif (preg_match('/Chrome\\/([0-9.]+)/', $agent, $m)) $browser = 'Chrome ' . $m[1];
