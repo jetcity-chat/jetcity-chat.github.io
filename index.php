@@ -78,9 +78,29 @@ b{color:#0645ad}
 </head>
 <body>
 <div class="panel">
-<div class="line"><span class="symbol">▣</span><span><b>IP:</b> <?= htmlspecialchars($ip === 'unknown' ? 'не определён' : $ip, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span></div>
+<div class="line"><span class="symbol">▣</span><span><b>IP:</b> <span id="informer-ip"><?= htmlspecialchars($ip === 'unknown' ? 'не определён' : $ip, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span></span></div>
 <div class="line"><span class="symbol">◎</span><span><b>Браузер:</b> <?= htmlspecialchars($browser . ' (' . $os . ')', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span></div>
 <div class="line"><span class="symbol">◷</span><span><b>Время:</b> <?= date('H:i:s') ?>　<b>Дата:</b> <?= date('d.m.Y') ?> (<?= (int)date('z') + 1 ?>)</span></div>
 </div>
+<script>
+(function(){
+  // Тот же способ получения IPv4, что используется в форме гостевой JetCity.
+  var ipNode = document.getElementById('informer-ip');
+  if (!ipNode) return;
+  fetch('https://api4.ipify.org?format=json', {cache:'no-store'})
+    .then(function(response){
+      if (!response.ok) throw new Error('IPv4 unavailable');
+      return response.json();
+    })
+    .then(function(data){
+      var ip = String((data && data.ip) || '').trim();
+      if (!/^[0-9]{1,3}([.][0-9]{1,3}){3}$/.test(ip)) return;
+      var parts = ip.split('.');
+      if (parts.some(function(part){ return Number(part) > 255; })) return;
+      ipNode.textContent = ip;
+    })
+    .catch(function(){});
+})();
+</script>
 </body>
 </html>
