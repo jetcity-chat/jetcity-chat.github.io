@@ -155,7 +155,7 @@ if (!preg_match('/^[a-f0-9]{32}$/', $visitorId)) {
     ]);
 }
 
-$stats = informer_update_stats(__DIR__ . '/.jetcity-informer-stats.php', $visitorId, time());
+$stats = informer_update_stats(dirname(__DIR__) . '/.jetcity-informer-stats.php', $visitorId, time());
 
 /* Фоновое обновление счётчиков без перезагрузки баннера. */
 if (isset($_GET['ping'])) {
@@ -186,8 +186,8 @@ elseif (stripos($agent, 'Mac OS') !== false || stripos($agent, 'Macintosh') !== 
 elseif (stripos($agent, 'Linux') !== false) $os = 'Linux';
 
 $device = 'Компьютер';
-if (preg_match('/Android|iPhone|iPad|Mobile/i', $agent)) $device = 'Мобильное устройство';
-elseif (stripos($agent, 'Tablet') !== false) $device = 'Планшет';
+if (preg_match('/Tablet|iPad/i', $agent)) $device = 'Планшет';
+elseif (preg_match('/Android|iPhone|Mobile/i', $agent)) $device = 'Мобильное устройство';
 
 function informer_h(string $value): string {
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
