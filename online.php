@@ -15,7 +15,7 @@ function informer_online_payload(array $stats): array {
     foreach (($stats['visitors'] ?? []) as $index => $visitor) {
         $rows[] = [
             'number' => $index + 1,
-            'ip' => informer_mask_ip((string)($visitor['ip'] ?? 'unknown')),
+            'ip' => (string)($visitor['ip'] ?? 'Не определён'),
             'browser' => (string)($visitor['browser'] ?? 'Неизвестный браузер'),
             'os' => (string)($visitor['os'] ?? 'Неизвестная система'),
             'device' => (string)($visitor['device'] ?? 'Неизвестное устройство'),
