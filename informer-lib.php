@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 date_default_timezone_set('Asia/Jerusalem');
 
+const INFORMER_ONLINE_WINDOW = 90;
+
 function informer_ip_in_cidr($ip, $cidr): bool {
     $parts = explode('/', (string)$cidr, 2);
     if (count($parts) !== 2) return false;
@@ -71,11 +73,14 @@ function informer_client_info(): array {
     if (preg_match('/Tablet|iPad/i', $agent)) $device = 'Планшет';
     elseif (preg_match('/Android|iPhone|Mobile/i', $agent)) $device = 'Мобильное устройство';
 
+    $ip = informer_client_ip();
     return [
-        'ip' => informer_client_ip(),
+        'ip' => $ip,
         'browser' => $browser,
         'os' => $os,
-        'device' => $device
+        'device' => $device,
+        // The same public IP and browser user-agent produce one online entry.
+        'fingerprint' => hash('sha256', $ip . "\0" . $agent)
     ];
 }
 
@@ -101,6 +106,48 @@ function informer_visitor_id(): string {
     return $visitorId;
 }
 
+function informer_read_file_data(string $file): array {
+    $handle = @fopen($file, 'c+');
+    if ($handle === false) return [];
+    if (!flock($handle, LOCK_SH)) {
+        fclose($handle);
+        return [];
+    }
+    rewind($handle);
+    $stored = stream_get_contents($handle);
+    flock($handle, LOCK_UN);
+    fclose($handle);
+
+    $prefix = "<?php http_response_code(404); exit; ?>\n";
+    $json = is_string($stored) && str_starts_with($stored, $prefix)
+        ? substr($stored, strlen($prefix))
+        : '';
+    $data = json_decode($json, true);
+    return is_array($data) ? $data : [];
+}
+
+function informer_read_online(string $file, int $now): array {
+    $data = informer_read_file_data($file);
+    $online = is_array($data['online'] ?? null) ? $data['online'] : [];
+    $active = [];
+    foreach ($online as $record) {
+        if (!is_array($record)) continue;
+        $lastSeen = (int)($record['last_seen'] ?? 0);
+        if ($lastSeen >= $now - INFORMER_ONLINE_WINDOW) {
+            $record['last_seen'] = $lastSeen;
+            $active[] = $record;
+        }
+    }
+    usort($active, static function($a, $b) {
+        return (int)($b['last_seen'] ?? 0) <=> (int)($a['last_seen'] ?? 0);
+    });
+    return [
+        'ok' => true,
+        'online' => count($active),
+        'visitors' => $active
+    ];
+}
+
 function informer_update_stats(string $file, string $visitorId, int $now, array $info): array {
     $blockedPrefix = "<?php http_response_code(404); exit; ?>\n";
     $empty = ['ok' => false, 'online' => null, 'today' => null, 'total' => null, 'visitors' => []];
@@ -120,7 +167,11 @@ function informer_update_stats(string $file, string $visitorId, int $now, array 
     $data = json_decode($jsonText, true);
     if (!is_array($data)) $data = [];
 
-    $visitors = is_array($data['visitors'] ?? null) ? $data['visitors'] : [];
+    // Keep only the small counters needed for visit totals; old visitor profiles are discarded.
+    $visitIds = is_array($data['visit_ids'] ?? null)
+        ? $data['visit_ids']
+        : (is_array($data['visitors'] ?? null) ? $data['visitors'] : []);
+
     $total = max(0, (int)($data['total'] ?? 0));
     $todayKey = date('Y-m-d', $now);
     $today = ((string)($data['date'] ?? '') === $todayKey)
@@ -128,7 +179,7 @@ function informer_update_stats(string $file, string $visitorId, int $now, array 
         : 0;
 
     $visitorKey = hash('sha256', $visitorId);
-    $previous = $visitors[$visitorKey] ?? null;
+    $previous = $visitIds[$visitorKey] ?? null;
     $lastVisit = is_array($previous) ? (int)($previous['last_visit'] ?? 0) : 0;
     $isNewVisit = $lastVisit <= 0 || ($now - $lastVisit) >= 1800;
     $isNewDay = !is_array($previous) || (string)($previous['day'] ?? '') !== $todayKey;
@@ -136,47 +187,42 @@ function informer_update_stats(string $file, string $visitorId, int $now, array 
     if ($isNewVisit) $total++;
     if ($isNewVisit || $isNewDay) $today++;
 
-    $visitors[$visitorKey] = [
+    $visitIds[$visitorKey] = [
         'last_visit' => $isNewVisit ? $now : $lastVisit,
-        'last_seen' => $now,
-        'day' => $todayKey,
-        'ip' => informer_mask_ip((string)($info['ip'] ?? 'unknown')),
-        'browser' => (string)($info['browser'] ?? 'Неизвестный браузер'),
-        'os' => (string)($info['os'] ?? 'Неизвестная система'),
-        'device' => (string)($info['device'] ?? 'Неизвестное устройство')
+        'day' => $todayKey
     ];
 
-    $onlineVisitors = [];
-    foreach ($visitors as $key => $record) {
-        if (!is_array($record)) {
-            unset($visitors[$key]);
-            continue;
-        }
-        $lastSeen = (int)($record['last_seen'] ?? 0);
-        if ($lastSeen < $now - 3600) {
-            unset($visitors[$key]);
-            continue;
-        }
-        if ($lastSeen >= $now - 180) {
-            $onlineVisitors[] = [
-                'ip' => (string)($record['ip'] ?? 'unknown'),
-                'browser' => (string)($record['browser'] ?? 'Неизвестный браузер'),
-                'os' => (string)($record['os'] ?? 'Неизвестная система'),
-                'device' => (string)($record['device'] ?? 'Неизвестное устройство'),
-                'last_seen' => $lastSeen
-            ];
+    // Discard stale online entries and merge repeated cookies/devices with the same IP + user-agent.
+    $online = is_array($data['online'] ?? null) ? $data['online'] : [];
+    foreach ($online as $key => $record) {
+        if (!is_array($record) || (int)($record['last_seen'] ?? 0) < $now - INFORMER_ONLINE_WINDOW) {
+            unset($online[$key]);
         }
     }
 
-    usort($onlineVisitors, static function($a, $b) {
-        return ($b['last_seen'] ?? 0) <=> ($a['last_seen'] ?? 0);
-    });
+    $fingerprint = (string)($info['fingerprint'] ?? hash('sha256', (string)($info['ip'] ?? 'unknown')));
+    $online[$fingerprint] = [
+        'ip' => (string)($info['ip'] ?? 'unknown'),
+        'browser' => (string)($info['browser'] ?? 'Неизвестный браузер'),
+        'os' => (string)($info['os'] ?? 'Неизвестная система'),
+        'device' => (string)($info['device'] ?? 'Неизвестное устройство'),
+        'last_seen' => $now
+    ];
+
+    // Limit the visit-counter cookie index so the stats file does not grow without bound.
+    if (count($visitIds) > 5000) {
+        uasort($visitIds, static function($a, $b) {
+            return (int)($b['last_visit'] ?? 0) <=> (int)($a['last_visit'] ?? 0);
+        });
+        $visitIds = array_slice($visitIds, 0, 5000, true);
+    }
 
     $newData = [
         'total' => $total,
         'date' => $todayKey,
         'today' => $today,
-        'visitors' => $visitors
+        'visit_ids' => $visitIds,
+        'online' => $online
     ];
     $encoded = json_encode($newData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $writeOk = is_string($encoded)
@@ -189,6 +235,12 @@ function informer_update_stats(string $file, string $visitorId, int $now, array 
     fclose($handle);
 
     if (!$writeOk) return $empty;
+
+    $onlineVisitors = array_values($online);
+    usort($onlineVisitors, static function($a, $b) {
+        return (int)($b['last_seen'] ?? 0) <=> (int)($a['last_seen'] ?? 0);
+    });
+
     return [
         'ok' => true,
         'online' => count($onlineVisitors),
@@ -200,19 +252,6 @@ function informer_update_stats(string $file, string $visitorId, int $now, array 
 
 function informer_h(string $value): string {
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-}
-
-function informer_mask_ip(string $ip): string {
-    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-        $parts = explode('.', $ip);
-        return $parts[0] . '.' . $parts[1] . '.*.*';
-    }
-    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-        $parts = explode(':', $ip);
-        $visible = array_slice($parts, 0, 2);
-        return implode(':', $visible) . ':…';
-    }
-    return 'Не определён';
 }
 
 function informer_format_count($value): string {
