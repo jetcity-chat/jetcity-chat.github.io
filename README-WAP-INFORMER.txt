@@ -1,16 +1,23 @@
 JETCITY WAP INFORMER
 Развёртывание через Plesk Git на HelioHost
 
-В Plesk подключить репозиторий:
+Репозиторий:
 https://github.com/jetcity-chat/jetcity-chat.github.io.git
 Ветка: wap-informer-20261229
 Путь развёртывания: /httpdocs/inf/
 
-После Deploy now проверить:
-https://jetcity.helioho.st/inf/
-https://jetcity.helioho.st/inf/ip.php
-https://jetcity.helioho.st/inf/clock.php
-https://jetcity.helioho.st/inf/data.php
+Файлы:
+- index.php — компактный баннер со счётчиками; нажатие открывает список онлайн.
+- online.php — отдельная страница со списком активных посетителей.
+- informer-lib.php — общие функции определения IP и ведения статистики.
 
-Требования: PHP и включённое расширение GD. База данных не нужна.
-Эти файлы подготовлены для PHP 8+ и сохраняют функции исходного информера.
+Проверить после Deploy now:
+https://jetcity.helioho.st/inf/
+https://jetcity.helioho.st/inf/online.php
+
+Счётчики обновляются автоматически. Посетитель считается онлайн, если его браузер, загрузивший информер, отправлял сигнал активности в последние 3 минуты.
+Повторное посещение учитывается после 30 минут без активности. Уникальный идентификатор хранится в cookie браузера.
+IP в общем списке показывается частично скрытым. IP не отображается полностью публично.
+Статистика хранится в /httpdocs/.jetcity-informer-stats.php — вне Git-папки /httpdocs/inf/, чтобы не терять её при развёртывании. База данных не нужна.
+
+Требования: PHP 8+.
