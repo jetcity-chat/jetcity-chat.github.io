@@ -76,7 +76,7 @@ h1{margin:0 0 6px;font-size:24px}
 <main class="page">
     <div class="top">
         <div class="brand">JetCity</div>
-        <a class="back" href="<?= informer_h($returnUrl) ?>">← На страницу сайта</a>
+        <a class="back" href="https://jetcity-chat.github.io/">← На главную сайта</a>
     </div>
     <h1>Сейчас в чате</h1>
     <p class="subtitle">Показываются только активные посетители. Обновите страницу, чтобы увидеть изменения.</p>
