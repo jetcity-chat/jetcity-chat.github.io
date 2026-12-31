@@ -7,6 +7,17 @@ header('Pragma: no-cache');
 
 $statsFile = dirname(__DIR__) . '/.jetcity-informer-stats.php';
 $payload = informer_read_online($statsFile, time());
+$returnUrl = '/';
+if (isset($_GET['return'])) {
+    $candidate = (string)$_GET['return'];
+    $parts = parse_url($candidate);
+    $currentHost = (string)($_SERVER['HTTP_HOST'] ?? '');
+    if (is_array($parts) && isset($parts['host']) && strcasecmp((string)$parts['host'], $currentHost) === 0) {
+        $returnUrl = $candidate;
+    } elseif (is_array($parts) && !isset($parts['host']) && str_starts_with($candidate, '/')) {
+        $returnUrl = $candidate;
+    }
+}
 
 function informer_online_payload(array $stats): array {
     $rows = [];
@@ -65,7 +76,7 @@ h1{margin:0 0 6px;font-size:24px}
 <main class="page">
     <div class="top">
         <div class="brand">JetCity</div>
-        <a class="back" href="https://jetcity.helioho.st/">← На главную</a>
+        <a class="back" href="<?= informer_h($returnUrl) ?>">← На страницу сайта</a>
     </div>
     <h1>Сейчас в чате</h1>
     <p class="subtitle">Показываются только активные посетители. Обновите страницу, чтобы увидеть изменения.</p>
