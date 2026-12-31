@@ -69,7 +69,7 @@ h1{margin:0 0 6px;font-size:24px}
 <main class="page">
     <div class="top">
         <div class="brand">JetCity</div>
-        <a class="back" href="index.php">← Назад к информеру</a>
+        <a class="back" href="https://jetcity.helioho.st/">← Вернуться в чат</a>
     </div>
     <h1>Кто сейчас онлайн</h1>
     <p class="subtitle">Список обновляется автоматически каждые 30 секунд.</p>
