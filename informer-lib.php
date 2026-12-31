@@ -140,7 +140,7 @@ function informer_update_stats(string $file, string $visitorId, int $now, array 
         'last_visit' => $isNewVisit ? $now : $lastVisit,
         'last_seen' => $now,
         'day' => $todayKey,
-        'ip' => (string)($info['ip'] ?? 'unknown'),
+        'ip' => informer_mask_ip((string)($info['ip'] ?? 'unknown')),
         'browser' => (string)($info['browser'] ?? 'Неизвестный браузер'),
         'os' => (string)($info['os'] ?? 'Неизвестная система'),
         'device' => (string)($info['device'] ?? 'Неизвестное устройство')
