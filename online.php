@@ -65,10 +65,10 @@ h1{margin:0 0 6px;font-size:24px}
 <main class="page">
     <div class="top">
         <div class="brand">JetCity</div>
-        <a class="back" href="https://jetcity.helioho.st/">← Вернуться в чат</a>
+        <a class="back" href="https://jetcity.helioho.st/">← На главную</a>
     </div>
     <h1>Сейчас в чате</h1>
-    <p class="subtitle">Показываются только активные посетители. Обновление каждые 15 секунд.</p>
+    <p class="subtitle">Показываются только активные посетители. Обновите страницу, чтобы увидеть изменения.</p>
     <div class="summary"><span class="dot"></span><span>Сейчас онлайн: <strong id="online-total"><?= (int)$payload['online'] ?></strong></span></div>
     <div class="list" id="online-list">
         <?php if (!$payload['visitors']): ?>
@@ -146,15 +146,7 @@ h1{margin:0 0 6px;font-size:24px}
         });
     }
 
-    function refresh(){
-        fetch('online.php?data=1&_=' + Date.now(), {
-            cache:'no-store', credentials:'same-origin'
-        }).then(function(response){
-            if (!response.ok) throw new Error('Unable to update online list');
-            return response.json();
-        }).then(render).catch(function(){});
-    }
-    window.setInterval(refresh, 15000);
+
 })();
 </script>
 </body>
