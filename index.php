@@ -52,13 +52,13 @@ body{margin:0;padding:2px;background:transparent;color:#0645ad;font:13px Arial,s
 </head>
 <body>
 <div class="informer">
-    <a class="banner" id="informer-banner" href="online.php" target="_top" aria-label="Открыть список всех посетителей онлайн">
+    <a class="banner" id="informer-banner" href="online.php" target="_top" aria-label="Открыть список активных посетителей">
         <span class="brand">JetCity</span>
         <span class="metric"><span class="metric-label">Сейчас онлайн</span><strong class="metric-value" id="online-count"><?= informer_format_count($stats['online']) ?></strong></span>
         <span class="metric"><span class="metric-label">Посещений сегодня</span><strong class="metric-value" id="today-count"><?= informer_format_count($stats['today']) ?></strong></span>
         <span class="metric"><span class="metric-label">Всего посещений</span><strong class="metric-value" id="total-count"><?= informer_format_count($stats['total']) ?></strong></span>
     </a>
-    <div class="hint">Нажмите на баннер, чтобы открыть список всех онлайн</div>
+    <div class="hint">Нажмите на баннер, чтобы увидеть, кто сейчас в чате</div>
 </div>
 <script>
 (function(){
@@ -76,7 +76,7 @@ body{margin:0;padding:2px;background:transparent;color:#0645ad;font:13px Arial,s
             return response.json();
         }).then(updateCounts).catch(function(){});
     }
-    window.setInterval(ping, 60000);
+    window.setInterval(ping, 30000);
 })();
 </script>
 </body>
