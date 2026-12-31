@@ -5,16 +5,13 @@ require_once __DIR__ . '/informer-lib.php';
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
-$visitorId = informer_visitor_id();
-$info = informer_client_info();
 $statsFile = dirname(__DIR__) . '/.jetcity-informer-stats.php';
-$stats = informer_update_stats($statsFile, $visitorId, time(), $info);
+$payload = informer_read_online($statsFile, time());
 
 function informer_online_payload(array $stats): array {
     $rows = [];
-    foreach (($stats['visitors'] ?? []) as $index => $visitor) {
+    foreach (($stats['visitors'] ?? []) as $visitor) {
         $rows[] = [
-            'number' => $index + 1,
             'ip' => (string)($visitor['ip'] ?? 'Не определён'),
             'browser' => (string)($visitor['browser'] ?? 'Неизвестный браузер'),
             'os' => (string)($visitor['os'] ?? 'Неизвестная система'),
@@ -22,16 +19,15 @@ function informer_online_payload(array $stats): array {
             'last_seen' => date('H:i:s', (int)($visitor['last_seen'] ?? time()))
         ];
     }
-    return ['ok' => (bool)($stats['ok'] ?? false), 'online' => count($rows), 'visitors' => $rows];
+    return ['ok' => true, 'online' => count($rows), 'visitors' => $rows];
 }
 
 if (isset($_GET['data'])) {
     header('Content-Type: application/json; charset=UTF-8');
-    echo json_encode(informer_online_payload($stats), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    echo json_encode(informer_online_payload($payload), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
-
-$payload = informer_online_payload($stats);
+$payload = informer_online_payload($payload);
 ?>
 <!doctype html>
 <html lang="ru">
@@ -61,7 +57,7 @@ h1{margin:0 0 6px;font-size:24px}
 .field-label{display:block;margin-bottom:3px;color:#64748b;font-size:11px}
 .field-value{overflow-wrap:anywhere;font-weight:600}
 .empty{padding:26px;border:1px dashed #cbd5e1;border-radius:13px;background:#fff;color:#64748b;text-align:center}
-.privacy{margin-top:16px;color:#64748b;font-size:11px;line-height:1.45}
+.notice{margin-top:16px;color:#64748b;font-size:11px;line-height:1.45}
 @media(max-width:520px){body{padding:10px}.fields{grid-template-columns:1fr 1fr}h1{font-size:21px}}
 </style>
 </head>
@@ -71,21 +67,21 @@ h1{margin:0 0 6px;font-size:24px}
         <div class="brand">JetCity</div>
         <a class="back" href="https://jetcity.helioho.st/">← Вернуться в чат</a>
     </div>
-    <h1>Кто сейчас онлайн</h1>
-    <p class="subtitle">Список обновляется автоматически каждые 30 секунд.</p>
+    <h1>Сейчас в чате</h1>
+    <p class="subtitle">Показываются только активные посетители. Обновление каждые 15 секунд.</p>
     <div class="summary"><span class="dot"></span><span>Сейчас онлайн: <strong id="online-total"><?= (int)$payload['online'] ?></strong></span></div>
     <div class="list" id="online-list">
         <?php if (!$payload['visitors']): ?>
-            <div class="empty">Пока нет активных посетителей.</div>
+            <div class="empty">Сейчас никого нет онлайн.</div>
         <?php else: ?>
             <?php foreach ($payload['visitors'] as $visitor): ?>
                 <article class="visitor">
                     <div class="visitor-head">
-                        <span class="visitor-name">Посетитель №<?= (int)$visitor['number'] ?></span>
+                        <span class="visitor-name">Посетитель</span>
                         <span class="visitor-time">Активность: <?= informer_h($visitor['last_seen']) ?></span>
                     </div>
                     <div class="fields">
-                        <div><span class="field-label">IP (частично скрыт)</span><span class="field-value"><?= informer_h($visitor['ip']) ?></span></div>
+                        <div><span class="field-label">Полный IP</span><span class="field-value"><?= informer_h($visitor['ip']) ?></span></div>
                         <div><span class="field-label">Устройство</span><span class="field-value"><?= informer_h($visitor['device']) ?></span></div>
                         <div><span class="field-label">Браузер</span><span class="field-value"><?= informer_h($visitor['browser']) ?></span></div>
                         <div><span class="field-label">Операционная система</span><span class="field-value"><?= informer_h($visitor['os']) ?></span></div>
@@ -94,7 +90,7 @@ h1{margin:0 0 6px;font-size:24px}
             <?php endforeach; ?>
         <?php endif; ?>
     </div>
-    <p class="privacy">Для защиты приватности IP-адреса посетителей показаны не полностью. В списке отображаются браузеры, загрузившие информер JetCity и остающиеся активными в последние 3 минуты.</p>
+    <p class="notice">Неактивные записи удаляются из онлайн-списка через 90 секунд без сигнала. Полные IP видны всем, у кого есть адрес этой страницы.</p>
 </main>
 <script>
 (function(){
@@ -121,7 +117,7 @@ h1{margin:0 0 6px;font-size:24px}
         if (!data.visitors || !data.visitors.length) {
             var empty = document.createElement('div');
             empty.className = 'empty';
-            empty.textContent = 'Пока нет активных посетителей.';
+            empty.textContent = 'Сейчас никого нет онлайн.';
             list.appendChild(empty);
             return;
         }
@@ -132,7 +128,7 @@ h1{margin:0 0 6px;font-size:24px}
             head.className = 'visitor-head';
             var name = document.createElement('span');
             name.className = 'visitor-name';
-            name.textContent = 'Посетитель №' + visitor.number;
+            name.textContent = 'Посетитель';
             var time = document.createElement('span');
             time.className = 'visitor-time';
             time.textContent = 'Активность: ' + visitor.last_seen;
@@ -140,7 +136,7 @@ h1{margin:0 0 6px;font-size:24px}
             head.appendChild(time);
             var fields = document.createElement('div');
             fields.className = 'fields';
-            fields.appendChild(makeField('IP (частично скрыт)', visitor.ip));
+            fields.appendChild(makeField('Полный IP', visitor.ip));
             fields.appendChild(makeField('Устройство', visitor.device));
             fields.appendChild(makeField('Браузер', visitor.browser));
             fields.appendChild(makeField('Операционная система', visitor.os));
@@ -158,7 +154,7 @@ h1{margin:0 0 6px;font-size:24px}
             return response.json();
         }).then(render).catch(function(){});
     }
-    window.setInterval(refresh, 30000);
+    window.setInterval(refresh, 15000);
 })();
 </script>
 </body>
