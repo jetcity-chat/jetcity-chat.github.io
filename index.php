@@ -52,7 +52,7 @@ body{margin:0;padding:2px;background:transparent;color:#0645ad;font:13px Arial,s
 </head>
 <body>
 <div class="informer">
-    <a class="banner" id="informer-banner" href="online.php" aria-label="Открыть список всех посетителей онлайн">
+    <a class="banner" id="informer-banner" href="online.php" target="_top" aria-label="Открыть список всех посетителей онлайн">
         <span class="brand">JetCity</span>
         <span class="metric"><span class="metric-label">Сейчас онлайн</span><strong class="metric-value" id="online-count"><?= informer_format_count($stats['online']) ?></strong></span>
         <span class="metric"><span class="metric-label">Посещений сегодня</span><strong class="metric-value" id="today-count"><?= informer_format_count($stats['today']) ?></strong></span>
