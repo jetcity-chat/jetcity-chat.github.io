@@ -141,10 +141,23 @@ function informer_read_online(string $file, int $now): array {
     usort($active, static function($a, $b) {
         return (int)($b['last_seen'] ?? 0) <=> (int)($a['last_seen'] ?? 0);
     });
+    $todayKey = date('Y-m-d', $now);
+    $daily = is_array($data['daily_ips'] ?? null) && (string)($data['daily_date'] ?? '') === $todayKey
+        ? $data['daily_ips']
+        : [];
+    $newIps = [];
+    foreach ($daily as $record) {
+        if (!is_array($record)) continue;
+        $newIps[] = $record;
+    }
+    usort($newIps, static function($a, $b) {
+        return (int)($b['first_seen'] ?? 0) <=> (int)($a['first_seen'] ?? 0);
+    });
     return [
         'ok' => true,
         'online' => count($active),
-        'visitors' => $active
+        'visitors' => $active,
+        'new_ips_today' => $newIps
     ];
 }
 
@@ -209,6 +222,30 @@ function informer_update_stats(string $file, string $visitorId, int $now, array 
         'last_seen' => $now
     ];
 
+    // Record one entry per distinct public IP for the current Israel calendar day.
+    $dailyIps = ((string)($data['daily_date'] ?? '') === $todayKey && is_array($data['daily_ips'] ?? null))
+        ? $data['daily_ips']
+        : [];
+    $ip = (string)($info['ip'] ?? 'unknown');
+    if ($ip !== 'unknown' && filter_var($ip, FILTER_VALIDATE_IP)) {
+        $ipKey = hash('sha256', $ip);
+        if (!isset($dailyIps[$ipKey])) {
+            $dailyIps[$ipKey] = [
+                'ip' => $ip,
+                'first_seen' => $now,
+                'browser' => (string)($info['browser'] ?? 'Неизвестный браузер'),
+                'os' => (string)($info['os'] ?? 'Неизвестная система'),
+                'device' => (string)($info['device'] ?? 'Неизвестное устройство')
+            ];
+        }
+    }
+    if (count($dailyIps) > 2000) {
+        uasort($dailyIps, static function($a, $b) {
+            return (int)($a['first_seen'] ?? 0) <=> (int)($b['first_seen'] ?? 0);
+        });
+        $dailyIps = array_slice($dailyIps, -2000, null, true);
+    }
+
     // Limit the visit-counter cookie index so the stats file does not grow without bound.
     if (count($visitIds) > 5000) {
         uasort($visitIds, static function($a, $b) {
@@ -222,7 +259,9 @@ function informer_update_stats(string $file, string $visitorId, int $now, array 
         'date' => $todayKey,
         'today' => $today,
         'visit_ids' => $visitIds,
-        'online' => $online
+        'online' => $online,
+        'daily_date' => $todayKey,
+        'daily_ips' => $dailyIps
     ];
     $encoded = json_encode($newData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $writeOk = is_string($encoded)
