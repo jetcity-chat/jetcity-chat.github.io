@@ -30,7 +30,22 @@ function informer_online_payload(array $stats): array {
             'last_seen' => date('H:i:s', (int)($visitor['last_seen'] ?? time()))
         ];
     }
-    return ['ok' => true, 'online' => count($rows), 'visitors' => $rows];
+    $dailyRows = [];
+    foreach (($stats['new_ips_today'] ?? []) as $visitor) {
+        $dailyRows[] = [
+            'ip' => (string)($visitor['ip'] ?? 'Не определён'),
+            'first_seen' => date('H:i:s', (int)($visitor['first_seen'] ?? time())),
+            'browser' => (string)($visitor['browser'] ?? 'Неизвестный браузер'),
+            'os' => (string)($visitor['os'] ?? 'Неизвестная система'),
+            'device' => (string)($visitor['device'] ?? 'Неизвестное устройство')
+        ];
+    }
+    return [
+        'ok' => true,
+        'online' => count($rows),
+        'visitors' => $rows,
+        'new_ips_today' => $dailyRows
+    ];
 }
 
 if (isset($_GET['data'])) {
@@ -68,7 +83,7 @@ h1{margin:0 0 6px;font-size:24px}
 .field-label{display:block;margin-bottom:3px;color:#64748b;font-size:11px}
 .field-value{overflow-wrap:anywhere;font-weight:600}
 .empty{padding:26px;border:1px dashed #cbd5e1;border-radius:13px;background:#fff;color:#64748b;text-align:center}
-.notice{margin-top:16px;color:#64748b;font-size:11px;line-height:1.45}
+.daily-section{margin-top:28px}.daily-section h2{margin:0 0 6px;font-size:21px}.notice{margin-top:16px;color:#64748b;font-size:11px;line-height:1.45}
 @media(max-width:520px){body{padding:10px}.fields{grid-template-columns:1fr 1fr}h1{font-size:21px}}
 </style>
 </head>
@@ -101,7 +116,32 @@ h1{margin:0 0 6px;font-size:24px}
             <?php endforeach; ?>
         <?php endif; ?>
     </div>
-    <p class="notice">Неактивные записи удаляются из онлайн-списка через 90 секунд без сигнала. Полные IP видны всем, у кого есть адрес этой страницы.</p>
+    <section class="daily-section">
+        <h2>Новые IP за сегодня</h2>
+        <p class="subtitle">Уникальные IP-адреса, впервые замеченные сегодня.</p>
+        <div class="summary"><span>Новых IP сегодня: <strong id="daily-total"><?= count($payload['new_ips_today']) ?></strong></span></div>
+        <div class="list" id="daily-list">
+            <?php if (!$payload['new_ips_today']): ?>
+                <div class="empty">Сегодня новых IP пока нет.</div>
+            <?php else: ?>
+                <?php foreach ($payload['new_ips_today'] as $visitor): ?>
+                    <article class="visitor">
+                        <div class="visitor-head">
+                            <span class="visitor-name">Новый IP</span>
+                            <span class="visitor-time">Первое посещение: <?= informer_h($visitor['first_seen']) ?></span>
+                        </div>
+                        <div class="fields">
+                            <div><span class="field-label">Полный IP</span><span class="field-value"><?= informer_h($visitor['ip']) ?></span></div>
+                            <div><span class="field-label">Устройство</span><span class="field-value"><?= informer_h($visitor['device']) ?></span></div>
+                            <div><span class="field-label">Браузер</span><span class="field-value"><?= informer_h($visitor['browser']) ?></span></div>
+                            <div><span class="field-label">Операционная система</span><span class="field-value"><?= informer_h($visitor['os']) ?></span></div>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+    </section>
+    <p class="notice">Неактивные записи удаляются из онлайн-списка через 90 секунд без сигнала. Список новых IP ведётся за текущий день и сбрасывается в полночь по времени Израиля. Полные IP видны всем, у кого есть адрес этой страницы.</p>
 </main>
 <script>
 (function(){
