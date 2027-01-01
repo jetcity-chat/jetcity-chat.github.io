@@ -32,7 +32,7 @@ if (isset($_GET['ping'])) {
 *{box-sizing:border-box}
 body{margin:0;padding:2px;background:transparent;color:#0645ad;font:13px Arial,sans-serif}
 .informer{width:100%;max-width:100%}
-.banner{display:grid;grid-template-columns:minmax(105px,1fr) repeat(3,minmax(75px,auto));align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 12px;border:1px solid #0645ad;border-radius:12px;background:#fff;color:#0645ad;text-align:left;text-decoration:none;box-shadow:0 1px 4px rgba(0,40,120,.10);cursor:pointer}
+.banner{display:grid;grid-template-columns:minmax(105px,1fr) repeat(3,minmax(75px,auto));align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 12px;border:1px solid #8fbd91;border-radius:12px;background:#dff2df;color:#0645ad;text-align:left;text-decoration:none;box-shadow:0 1px 4px rgba(0,40,120,.10);cursor:pointer}
 .banner:focus-visible{outline:3px solid rgba(6,69,173,.3);outline-offset:2px}
 .brand{font-size:21px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
 .metric{display:flex;min-width:0;flex-direction:column;gap:2px}
